@@ -1,5 +1,5 @@
 package com.example.appiot
-import com.example.appiot.R
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -7,11 +7,17 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
-import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.os.CountDownTimer
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -21,373 +27,679 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import java.io.IOException
-import java.io.InputStream
-import java.security.MessageDigest
-import java.security.SecureRandom
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.OutputStream
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.URL
+import java.nio.charset.StandardCharsets
 import java.util.UUID
-import android.util.Log
+
 class MainActivity : AppCompatActivity() {
 
-    // 1. DECLARACIÓN DE COMPONENTES VISUALES (UI)
+    companion object {
+        private const val DISCOVERY_PORT = 4210
+        private const val ESP32_AP_IP = "192.168.4.1"
+        private const val MAX_INTENTOS_LOGIN = 3
+        private const val TIEMPO_BLOQUEO_MS = 30000L
+        private const val REQ_BT_PERMISSIONS = 1001
+        private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+
+        // Umbrales sincronizados con Config.h
+        private const val UMBRAL_TEMP_NORMAL = 22 // <= 22 °C Verde
+        private const val UMBRAL_TEMP_ALTA = 28   // > 28 °C Rojo (Alerta)
+        private const val UMBRAL_SUELO_SECO = 15  // <= 15 % Alerta riego
+    }
+
+    private lateinit var dbHelper: IoTDatabaseHelper
+
+    // Vistas Login OT
     private lateinit var layoutLogin: LinearLayout
     private lateinit var layoutDashboard: LinearLayout
-
-    private lateinit var etUsername: EditText
+    private lateinit var etUsuario: EditText
     private lateinit var etPassword: EditText
     private lateinit var btnLogin: Button
-    private lateinit var btnRegister: Button
-    private lateinit var btnLogout: Button
+    private var intentosFallidos = 0
+    private var sesionBloqueada = false
+    private var lockoutTimer: CountDownTimer? = null
 
-    private lateinit var tvStatus: TextView
-    private lateinit var tvTemperature: TextView
-    private lateinit var tvHumidity: TextView
-    private lateinit var tvHeatmapState: TextView
-    private lateinit var cardHeatmap: LinearLayout
-    private lateinit var btnConnect: Button
+    // Vistas Dashboard
+    private lateinit var tvEstadoConexion: TextView
+    private lateinit var tvRolUsuario: TextView
+    private lateinit var tvMapaCalor: TextView
+    private lateinit var tvTemperatura: TextView
+    private lateinit var tvHumedadAire: TextView
+    private lateinit var tvHumedadSuelo: TextView
+    private lateinit var tvAlertaTemperatura: TextView
+    private lateinit var tvAlertaSuelo: TextView
+    private lateinit var cardAlertaTemp: LinearLayout
+    private lateinit var cardAlertaSuelo: LinearLayout
+    private lateinit var cardActuadores: LinearLayout
+    private lateinit var btnToggleVentilador: Button
+    private lateinit var btnToggleBomba: Button
+    private lateinit var btnBuscarWifi: Button
+    private lateinit var btnCerrarSesion: Button
 
-    // 2. ALMACENAMIENTO SEGURO MULTI-USUARIO (ISO 27400)
-    private lateinit var securePrefs: SharedPreferences
-    private var activeUsername: String? = null
-    private var activeSessionPassword: String? = null // Solo en RAM para rotar el Salt al salir
-
-    // 3. VARIABLES DE CONEXIÓN BLUETOOTH (PERFIL SPP / RFCOMM)
-    private var bluetoothAdapter: BluetoothAdapter? = null
-    private var bluetoothSocket: BluetoothSocket? = null
-    private var inputStream: InputStream? = null
+    // Estado de Sesión, Rol, Wi-Fi ESP32 y Bluetooth HC-05/HC-06
+    @Volatile
+    private var sesionActiva = false
+    private var rolActivo = ""
 
     @Volatile
-    private var isConnected = false
+    private var isWifiConnected = false
+    private var esp32Endpoint = ""
 
     @Volatile
-    private var isAutoConnectActive = false
+    private var isBtConnected = false
+    private var btSocket: BluetoothSocket? = null
+    private var btOutputStream: OutputStream? = null
 
-    private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
-    private val PERMISSION_REQUEST_CODE = 101
+    private var ventiladorEncendido = false
+    private var bombaAbierta = false
+    private var ultimoComandoMs = 0L
 
-    // 4. CICLO DE VIDA INICIAL Y ENLACE DE VISTAS
+    private var alertaTempNotificada = false
+    private var alertaSueloNotificada = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        securePrefs = getSharedPreferences("IoTSecureVault", Context.MODE_PRIVATE)
-        val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-        bluetoothAdapter = bluetoothManager.adapter
+        dbHelper = IoTDatabaseHelper(this)
 
-        // Enlace de contenedores y vistas
         layoutLogin = findViewById(R.id.layoutLogin)
         layoutDashboard = findViewById(R.id.layoutDashboard)
-
-        etUsername = findViewById(R.id.etUsername)
+        etUsuario = findViewById(R.id.etUsuario)
         etPassword = findViewById(R.id.etPassword)
         btnLogin = findViewById(R.id.btnLogin)
-        btnRegister = findViewById(R.id.btnRegister)
-        btnLogout = findViewById(R.id.btnLogout)
 
-        btnConnect = findViewById(R.id.btnConnect)
-        tvStatus = findViewById(R.id.tvStatus)
-        tvTemperature = findViewById(R.id.tvTemperature)
-        tvHumidity = findViewById(R.id.tvHumidity)
-        tvHeatmapState = findViewById(R.id.tvHeatmapState)
-        cardHeatmap = findViewById(R.id.cardHeatmap)
+        tvEstadoConexion = findViewById(R.id.tvEstadoConexion)
+        tvRolUsuario = findViewById(R.id.tvRolUsuario)
+        tvMapaCalor = findViewById(R.id.tvMapaCalor)
+        tvTemperatura = findViewById(R.id.tvTemperatura)
+        tvHumedadAire = findViewById(R.id.tvHumedadAire)
+        tvHumedadSuelo = findViewById(R.id.tvHumedadSuelo)
+        cardAlertaTemp = findViewById(R.id.cardAlertaTemp)
+        cardAlertaSuelo = findViewById(R.id.cardAlertaSuelo)
+        cardActuadores = findViewById(R.id.cardActuadores)
+        tvAlertaTemperatura = findViewById(R.id.tvAlertaTemperatura)
+        tvAlertaSuelo = findViewById(R.id.tvAlertaSuelo)
 
-        // Crea la cuenta base "admin" / "1234" solo si aún no existe en almacenamiento
-        if (!userExists("admin")) {
-            saveUserCredentials("admin", "1234")
-        }
+        btnToggleVentilador = findViewById(R.id.btnToggleVentilador)
+        btnToggleBomba = findViewById(R.id.btnToggleBomba)
+        btnBuscarWifi = findViewById(R.id.btnBuscarWifi)
+        btnCerrarSesion = findViewById(R.id.btnCerrarSesion)
 
-        // Evento Registrar: guarda múltiples usuarios distintos sin borrar los anteriores
-        btnRegister.setOnClickListener {
-            val user = etUsername.text.toString().trim()
-            val pass = etPassword.text.toString()
+        solicitarPermisosBluetooth()
 
-            if (user.isEmpty() || pass.isEmpty()) {
-                Toast.makeText(this, "Escribe usuario y clave para registrar", Toast.LENGTH_SHORT).show()
-            } else {
-                saveUserCredentials(user, pass)
-                etPassword.text.clear()
-                Toast.makeText(this, "Usuario '$user' guardado", Toast.LENGTH_SHORT).show()
+        btnLogin.setOnClickListener { intentarLogin() }
+        btnBuscarWifi.setOnClickListener { buscarYConectarEsp32() }
+        btnCerrarSesion.setOnClickListener { cerrarSesionSegura() }
+
+        btnToggleVentilador.setOnClickListener {
+            if (rolActivo != "ADMIN") return@setOnClickListener
+            if (!isWifiConnected && !isBtConnected) {
+                Toast.makeText(this, "Esperando conexión Wi-Fi o Bluetooth", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
             }
+            val nuevoEstado = !ventiladorEncendido
+            ultimoComandoMs = System.currentTimeMillis()
+            enviarComando(if (nuevoEstado) "FAN:1" else "FAN:0")
+            ventiladorEncendido = nuevoEstado
+            actualizarBotonesActuadores()
         }
 
-        // Evento Iniciar Sesión
-        btnLogin.setOnClickListener { authenticateUser() }
-
-        // Evento Cerrar Sesión: rota el Salt del usuario activo para que su próximo hash sea distinto
-        btnLogout.setOnClickListener {
-            stopAllBluetoothActivity()
-
-            val user = activeUsername
-            val pass = activeSessionPassword
-            if (!user.isNullOrEmpty() && !pass.isNullOrEmpty()) {
-                saveUserCredentials(user, pass)
+        btnToggleBomba.setOnClickListener {
+            if (rolActivo != "ADMIN") return@setOnClickListener
+            if (!isWifiConnected && !isBtConnected) {
+                Toast.makeText(this, "Esperando conexión Wi-Fi o Bluetooth", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
             }
-            activeUsername = null
-            activeSessionPassword = null
-
-            etPassword.text.clear()
-            layoutDashboard.visibility = View.GONE
-            layoutLogin.visibility = View.VISIBLE
-            Toast.makeText(this, "Sesión cerrada y Hash rotado", Toast.LENGTH_SHORT).show()
+            val nuevoEstado = !bombaAbierta
+            ultimoComandoMs = System.currentTimeMillis()
+            enviarComando(if (nuevoEstado) "WATER:1" else "WATER:0")
+            bombaAbierta = nuevoEstado
+            actualizarBotonesActuadores()
         }
 
-        // Evento manual para desconectar o forzar búsqueda Bluetooth
-        btnConnect.setOnClickListener {
-            if (isConnected) {
-                stopAllBluetoothActivity()
-                updateStatusUI("Estado: Desconectado manualmente", "#757575")
-            } else {
-                startAutoConnectRoutine()
-            }
-        }
+        actualizarBotonesActuadores()
     }
 
-    // 5. ALGORITMO DE REGISTRO Y AUTENTICACIÓN MULTI-USUARIO (SALTED SHA-256)
-    private fun userExists(username: String): Boolean {
-        return securePrefs.contains("HASH_$username")
-    }
-
-    private fun saveUserCredentials(username: String, rawPassword: String) {
-        val salt = generateRandomSalt()
-        val saltedHash = sha256WithSalt(rawPassword, salt)
-        // Imprime en el Logcat de Android Studio (No visible en la pantalla del celular)
-        Log.d("SEGURIDAD_IOT", "Usuario: $username | Nuevo Salt: $salt | Hash SHA-256: $saltedHash")
-        // Indexa cada usuario por su nombre para mantener múltiples cuentas guardadas
-        securePrefs.edit()
-            .putString("SALT_$username", salt)
-            .putString("HASH_$username", saltedHash)
-            .apply()
-    }
-
-    private fun authenticateUser() {
-        val inputUser = etUsername.text.toString().trim()
-        val inputPass = etPassword.text.toString()
-
-        if (inputUser.isEmpty() || inputPass.isEmpty()) {
-            Toast.makeText(this, "Ingrese usuario y contraseña", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        // Busca la sal y el hash específicos del usuario ingresado
-        val savedSalt = securePrefs.getString("SALT_$inputUser", null)
-        val savedHash = securePrefs.getString("HASH_$inputUser", null)
-
-        if (savedSalt == null || savedHash == null) {
-            Toast.makeText(this, "El usuario '$inputUser' no está registrado", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        // Aplica SHA-256 combinando la contraseña ingresada con la Sal de ese usuario
-        val computedHash = sha256WithSalt(inputPass, savedSalt)
-
-        if (computedHash == savedHash) {
-            activeUsername = inputUser
-            activeSessionPassword = inputPass
-
-            layoutLogin.visibility = View.GONE
-            layoutDashboard.visibility = View.VISIBLE
-            Toast.makeText(this, "Bienvenido, $inputUser", Toast.LENGTH_SHORT).show()
-
-            if (checkAndRequestBluetoothPermissions()) {
-                startAutoConnectRoutine()
-            }
-        } else {
-            etPassword.text.clear()
-            Toast.makeText(this, "Contraseña incorrecta", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    // Genera una sal criptográfica aleatoria de 16 bytes en formato hexadecimal
-    private fun generateRandomSalt(): String {
-        val random = SecureRandom()
-        val saltBytes = ByteArray(16)
-        random.nextBytes(saltBytes)
-        return saltBytes.joinToString("") { "%02x".format(it) }
-    }
-
-    // Combina la contraseña con la sal y calcula el resumen SHA-256
-    private fun sha256WithSalt(password: String, salt: String): String {
-        val combined = "$password:$salt"
-        val bytes = MessageDigest.getInstance("SHA-256").digest(combined.toByteArray())
-        return bytes.joinToString("") { "%02x".format(it) }
-    }
-
-    // 6. GESTIÓN DE PERMISOS GRANULARES (ANDROID 12+ / API 31+)
-    private fun checkAndRequestBluetoothPermissions(): Boolean {
+    private fun solicitarPermisosBluetooth() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val permissionsNeeded = mutableListOf<String>()
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-                permissionsNeeded.add(Manifest.permission.BLUETOOTH_CONNECT)
+            val faltantes = arrayOf(
+                Manifest.permission.BLUETOOTH_CONNECT,
+                Manifest.permission.BLUETOOTH_SCAN
+            ).filter {
+                ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
             }
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
-                permissionsNeeded.add(Manifest.permission.BLUETOOTH_SCAN)
-            }
-            if (permissionsNeeded.isNotEmpty()) {
-                ActivityCompat.requestPermissions(this, permissionsNeeded.toTypedArray(), PERMISSION_REQUEST_CODE)
-                return false
-            }
-        }
-        return true
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == PERMISSION_REQUEST_CODE) {
-            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
-                startAutoConnectRoutine()
-            } else {
-                updateStatusUI("Estado: Permisos Bluetooth denegados", "#D32F2F")
+            if (faltantes.isNotEmpty()) {
+                ActivityCompat.requestPermissions(this, faltantes.toTypedArray(), REQ_BT_PERMISSIONS)
             }
         }
     }
 
-    // 7. RUTINA MULTIHILO DE CONEXIÓN AUTOMÁTICA BLUETOOTH
-    @SuppressLint("MissingPermission")
-    private fun startAutoConnectRoutine() {
-        if (isAutoConnectActive || isConnected) return
-        isAutoConnectActive = true
-
-        runOnUiThread {
-            btnConnect.text = "Buscando módulo..."
-            btnConnect.isEnabled = false
+    private fun vincularRedWifi() {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        for (network in cm.allNetworks) {
+            val caps = cm.getNetworkCapabilities(network)
+            if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                cm.bindProcessToNetwork(network)
+                return
+            }
         }
+    }
+
+    private fun liberarRedWifi() {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        cm.bindProcessToNetwork(null)
+    }
+
+    private fun cerrarBluetooth() {
+        isBtConnected = false
+        try {
+            btOutputStream?.close()
+            btSocket?.close()
+        } catch (_: Exception) {
+        }
+        btOutputStream = null
+        btSocket = null
+    }
+
+    private fun intentarLogin() {
+        if (sesionBloqueada) return
+
+        val usuario = etUsuario.text.toString().trim()
+        val password = etPassword.text.toString()
+
+        if (usuario.isEmpty() || password.isEmpty()) {
+            Toast.makeText(this, "Completa usuario y contraseña", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        btnLogin.isEnabled = false
+        btnLogin.text = "VERIFICANDO..."
 
         Thread {
-            while (isAutoConnectActive && !isConnected) {
-                if (bluetoothAdapter == null || !bluetoothAdapter!!.isEnabled) {
-                    updateStatusUI("Estado: Bluetooth apagado. Enciéndelo para conectar", "#D32F2F")
-                    Thread.sleep(3000)
-                    continue
-                }
+            val rolVerificado = dbHelper.validarCredenciales(usuario, password)
 
-                val pairedDevices: Set<BluetoothDevice>? = bluetoothAdapter?.bondedDevices
-                val hcDevice = pairedDevices?.firstOrNull {
-                    it.name?.contains("HC-05", true) == true || it.name?.contains("HC-06", true) == true
-                }
+            runOnUiThread {
+                if (rolVerificado != null) {
+                    intentosFallidos = 0
+                    etPassword.setText("")
+                    sesionActiva = true
+                    rolActivo = rolVerificado
+                    btnLogin.isEnabled = true
+                    btnLogin.text = "INICIAR SESIÓN"
 
-                if (hcDevice == null) {
-                    updateStatusUI("Estado: Módulo HC-05/HC-06 no vinculado en ajustes", "#E65100")
-                    Thread.sleep(3000)
-                    continue
-                }
+                    configurarPermisosPorRol(usuario, rolVerificado)
 
-                try {
-                    updateStatusUI("Estado: Intentando conectar con ${hcDevice.name}...", "#1976D2")
-                    bluetoothSocket = hcDevice.createRfcommSocketToServiceRecord(SPP_UUID)
-                    bluetoothSocket?.connect()
+                    layoutLogin.visibility = View.GONE
+                    layoutDashboard.visibility = View.VISIBLE
 
-                    inputStream = bluetoothSocket?.inputStream
-                    isConnected = true
-                    isAutoConnectActive = false
+                    buscarYConectarEsp32()
+                } else {
+                    intentosFallidos++
+                    etPassword.setText("")
 
-                    runOnUiThread {
-                        updateStatusUI("Estado: Conectado a ${hcDevice.name}", "#2E7D32")
-                        btnConnect.text = "Desconectar"
-                        btnConnect.isEnabled = true
-                        Toast.makeText(this, "Módulo IoT activo y conectado", Toast.LENGTH_SHORT).show()
+                    if (intentosFallidos >= MAX_INTENTOS_LOGIN) {
+                        iniciarBloqueoTemporal()
+                    } else {
+                        btnLogin.isEnabled = true
+                        btnLogin.text = "INICIAR SESIÓN"
+                        val restantes = MAX_INTENTOS_LOGIN - intentosFallidos
+                        Toast.makeText(
+                            this,
+                            "Credenciales incorrectas ($restantes intentos restantes)",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
-
-                    listenForData()
-
-                } catch (e: IOException) {
-                    try { bluetoothSocket?.close() } catch (_: IOException) {}
-                    updateStatusUI("Estado: Módulo HC-05 inactivo. Reintentando...", "#E65100")
-                    runOnUiThread { btnConnect.text = "Esperando módulo activo..." }
-                    Thread.sleep(3000)
                 }
             }
         }.start()
     }
 
-    // 8. LECTURA SERIE, SANITIZACIÓN (REGEX) Y MAPA DE CALOR
-    private fun listenForData() {
-        val buffer = ByteArray(1024)
-        var bytes: Int
+    private fun configurarPermisosPorRol(usuario: String, rol: String) {
+        if (rol == "ADMIN") {
+            tvRolUsuario.text = "Sesión: $usuario • Rol: ADMINISTRADOR (Control Total)"
+            cardActuadores.visibility = View.VISIBLE
+        } else {
+            tvRolUsuario.text = "Sesión: $usuario • Rol: USUARIO (Solo Monitoreo)"
+            cardActuadores.visibility = View.GONE
+        }
+    }
 
-        while (isConnected) {
-            try {
-                bytes = inputStream?.read(buffer) ?: -1
-                if (bytes > 0) {
-                    val rawData = String(buffer, 0, bytes)
-                    parseAndDisplayData(rawData)
+    private fun iniciarBloqueoTemporal() {
+        sesionBloqueada = true
+        btnLogin.isEnabled = false
+
+        Toast.makeText(this, "Demasiados intentos fallidos.\nBloqueado por 30s", Toast.LENGTH_LONG).show()
+
+        lockoutTimer = object : CountDownTimer(TIEMPO_BLOQUEO_MS, 1000L) {
+            override fun onTick(millisUntilFinished: Long) {
+                val segundos = (millisUntilFinished / 1000L) + 1
+                btnLogin.text = "BLOQUEADO (${segundos}S)"
+            }
+
+            override fun onFinish() {
+                sesionBloqueada = false
+                intentosFallidos = 0
+                btnLogin.isEnabled = true
+                btnLogin.text = "INICIAR SESIÓN"
+            }
+        }.start()
+    }
+
+    private fun cerrarSesionSegura() {
+        sesionActiva = false
+        rolActivo = ""
+        isWifiConnected = false
+        ventiladorEncendido = false
+        bombaAbierta = false
+        alertaTempNotificada = false
+        alertaSueloNotificada = false
+        liberarRedWifi()
+        cerrarBluetooth()
+
+        cardAlertaTemp.visibility = View.GONE
+        cardAlertaSuelo.visibility = View.GONE
+        tvTemperatura.text = "Temp: -- °C"
+        tvHumedadAire.text = "Hum: -- %"
+        tvHumedadSuelo.text = "Suelo: -- %"
+        tvMapaCalor.text = "Mapa de Calor: -- (Esperando datos)"
+        tvMapaCalor.setTextColor(Color.parseColor("#475569"))
+        actualizarBotonesActuadores()
+
+        layoutDashboard.visibility = View.GONE
+        layoutLogin.visibility = View.VISIBLE
+        Toast.makeText(this, "Sesión cerrada de forma segura", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun buscarYConectarEsp32() {
+        if (!sesionActiva) return
+
+        isWifiConnected = false
+        cerrarBluetooth()
+
+        tvEstadoConexion.text = "Estado: Buscando Wi-Fi (ESP32) o Bluetooth (HC-05/06)..."
+        tvEstadoConexion.setTextColor(Color.parseColor("#EA580C"))
+        btnBuscarWifi.text = "BUSCANDO DISPOSITIVO..."
+
+        Thread {
+            // 1. Intentar enlace Wi-Fi con el ESP32
+            vincularRedWifi()
+            val hostEncontrado = descubrirHostEsp32()
+            if (!sesionActiva) return@Thread
+
+            if (hostEncontrado != null) {
+                esp32Endpoint = "http://$hostEncontrado"
+                isWifiConnected = true
+
+                runOnUiThread {
+                    tvEstadoConexion.text = "Estado: Conectado por Wi-Fi ($hostEncontrado)"
+                    tvEstadoConexion.setTextColor(Color.parseColor("#16A34A"))
+                    btnBuscarWifi.text = "SISTEMA WI-FI CONECTADO"
                 }
-            } catch (e: IOException) {
-                isConnected = false
-                runOnUiThread { resetTelemetryUI() }
-                startAutoConnectRoutine()
+
+                iniciarMonitoreoContinuo()
+                return@Thread
+            }
+
+            // 2. Respaldo automático por Bluetooth SPP (HC-05 / HC-06 vinculado)
+            liberarRedWifi()
+            val nombreBt = conectarBluetoothHc()
+            if (!sesionActiva) return@Thread
+
+            if (nombreBt != null) {
+                runOnUiThread {
+                    tvEstadoConexion.text = "Estado: Conectado por Bluetooth ($nombreBt)"
+                    tvEstadoConexion.setTextColor(Color.parseColor("#2563EB"))
+                    btnBuscarWifi.text = "CONECTADO POR BLUETOOTH"
+                }
+                iniciarMonitoreoBluetooth()
+            } else {
+                runOnUiThread {
+                    tvEstadoConexion.text = "Estado: Sin Wi-Fi ni Bluetooth vinculado"
+                    tvEstadoConexion.setTextColor(Color.parseColor("#EA580C"))
+                    btnBuscarWifi.text = "REINTENTAR CONEXIÓN"
+                }
+            }
+        }.start()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun conectarBluetoothHc(): String? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return null
+        }
+
+        val btManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        val adapter: BluetoothAdapter = btManager?.adapter ?: return null
+        if (!adapter.isEnabled) return null
+
+        val vinculados: Set<BluetoothDevice> = adapter.bondedDevices ?: return null
+        val modulo = vinculados.firstOrNull { dev ->
+            val n = (dev.name ?: "").uppercase()
+            n.contains("HC-05") || n.contains("HC-06") || n.contains("ESP32") || n.contains("BT")
+        } ?: vinculados.firstOrNull() ?: return null
+
+        return try {
+            val socket = modulo.createRfcommSocketToServiceRecord(SPP_UUID)
+            adapter.cancelDiscovery()
+            socket.connect()
+            btSocket = socket
+            btOutputStream = socket.outputStream
+            isBtConnected = true
+            modulo.name ?: modulo.address
+        } catch (_: Exception) {
+            cerrarBluetooth()
+            null
+        }
+    }
+
+    private fun iniciarMonitoreoBluetooth() {
+        val socket = btSocket ?: return
+        try {
+            val reader = BufferedReader(InputStreamReader(socket.inputStream, StandardCharsets.UTF_8))
+            while (sesionActiva && isBtConnected) {
+                val linea = reader.readLine() ?: break
+                procesarTramaBluetooth(linea.trim())
+            }
+        } catch (_: Exception) {
+        } finally {
+            if (sesionActiva && isBtConnected) {
+                cerrarBluetooth()
+                runOnUiThread {
+                    tvEstadoConexion.text = "Estado: Bluetooth desconectado"
+                    tvEstadoConexion.setTextColor(Color.parseColor("#EA580C"))
+                    btnBuscarWifi.text = "RECONECTAR DISPOSITIVO"
+                }
+            }
+        }
+    }
+
+    private fun procesarTramaBluetooth(line: String) {
+        if (!line.startsWith("T:") || !line.contains(",H:")) return
+        try {
+            val partes = line.split(",")
+            var temp = 0
+            var hum = 0
+            var suelo = 0
+            var fan = 0
+            var water = 0
+
+            for (p in partes) {
+                when {
+                    p.startsWith("T:") -> temp = p.substring(2).toInt()
+                    p.startsWith("H:") -> hum = p.substring(2).toInt()
+                    p.startsWith("S:") -> suelo = p.substring(2).toInt()
+                    p.startsWith("F:") -> fan = p.substring(2).toInt()
+                    p.startsWith("W:") -> water = p.substring(2).toInt()
+                }
+            }
+
+            dbHelper.guardarLectura(temp, hum, suelo, fan, water)
+            runOnUiThread {
+                if (System.currentTimeMillis() - ultimoComandoMs > 1800) {
+                    ventiladorEncendido = (fan == 1)
+                    bombaAbierta = (water == 1)
+                }
+                actualizarInterfazYAlertas(temp, hum, suelo)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun descubrirHostEsp32(): String? {
+        var socket: DatagramSocket? = null
+        try {
+            socket = DatagramSocket().apply {
+                broadcast = true
+                soTimeout = 1500
+            }
+
+            val sendData = "DISCOVER_ESP32".toByteArray(StandardCharsets.UTF_8)
+
+            socket.send(DatagramPacket(sendData, sendData.size, InetAddress.getByName(ESP32_AP_IP), DISCOVERY_PORT))
+            socket.send(DatagramPacket(sendData, sendData.size, InetAddress.getByName("255.255.255.255"), DISCOVERY_PORT))
+
+            val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            val dhcp = wifi?.dhcpInfo
+            if (dhcp != null) {
+                val broadcast = (dhcp.ipAddress and dhcp.netmask) or dhcp.netmask.inv()
+                val quads = ByteArray(4) { k -> ((broadcast shr (k * 8)) and 0xFF).toByte() }
+                socket.send(DatagramPacket(sendData, sendData.size, InetAddress.getByAddress(quads), DISCOVERY_PORT))
+            }
+
+            val recvBuf = ByteArray(64)
+            val receivePacket = DatagramPacket(recvBuf, recvBuf.size)
+            socket.receive(receivePacket)
+
+            val respuesta = String(receivePacket.data, 0, receivePacket.length, StandardCharsets.UTF_8).trim()
+            if (respuesta == "ESP32_IOT_OK") {
+                return receivePacket.address.hostAddress
+            }
+        } catch (_: Exception) {
+        } finally {
+            if (socket != null && !socket.isClosed) {
+                socket.close()
+            }
+        }
+
+        return try {
+            val conn = (URL("http://$ESP32_AP_IP/api/estado").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 1500
+                readTimeout = 1500
+            }
+            val code = conn.responseCode
+            conn.disconnect()
+            if (code == 200) ESP32_AP_IP else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun iniciarMonitoreoContinuo() {
+        while (sesionActiva && isWifiConnected) {
+            try {
+                vincularRedWifi()
+                val url = URL("$esp32Endpoint/api/estado")
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 3000
+                    readTimeout = 3000
+                }
+
+                if (conn.responseCode == 200) {
+                    val reader = BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8))
+                    val sb = StringBuilder()
+                    var line: String?
+                    while (reader.readLine().also { line = it } != null) {
+                        sb.append(line)
+                    }
+                    reader.close()
+
+                    val json = JSONObject(sb.toString())
+                    val temp = json.getInt("temp")
+                    val hum = json.getInt("hum")
+                    val suelo = json.getInt("soil")
+                    val fan = json.getInt("fan")
+                    val water = json.getInt("water")
+                    val arduinoOnline = json.getBoolean("online")
+
+                    if (arduinoOnline) {
+                        dbHelper.guardarLectura(temp, hum, suelo, fan, water)
+                        runOnUiThread {
+                            tvEstadoConexion.text = "Estado: Conectado por Wi-Fi (ESP32)"
+                            tvEstadoConexion.setTextColor(Color.parseColor("#16A34A"))
+                            btnBuscarWifi.text = "SISTEMA WI-FI CONECTADO"
+
+                            if (System.currentTimeMillis() - ultimoComandoMs > 1800) {
+                                ventiladorEncendido = (fan == 1)
+                                bombaAbierta = (water == 1)
+                            }
+                            actualizarInterfazYAlertas(temp, hum, suelo)
+                        }
+                    } else {
+                        runOnUiThread {
+                            tvEstadoConexion.text = "Estado: ESP32 en línea (esperando Arduino en A1/A2)"
+                            tvEstadoConexion.setTextColor(Color.parseColor("#EA580C"))
+                        }
+                    }
+                }
+                conn.disconnect()
+            } catch (e: Exception) {
+                if (sesionActiva && isWifiConnected) {
+                    val detalle = e.javaClass.simpleName
+                    runOnUiThread {
+                        tvEstadoConexion.text = "Estado: Reconectando Wi-Fi ($detalle)..."
+                        tvEstadoConexion.setTextColor(Color.parseColor("#EA580C"))
+                        btnBuscarWifi.text = "RECONECTANDO WI-FI..."
+                    }
+                }
+            }
+
+            try {
+                Thread.sleep(2000)
+            } catch (_: InterruptedException) {
                 break
             }
         }
     }
 
-    private fun parseAndDisplayData(data: String) {
-        val tempRegex = Regex("T:([0-9.]+)")
-        val humRegex = Regex("H:([0-9.]+)")
-
-        val tempMatch = tempRegex.find(data)
-        val humMatch = humRegex.find(data)
-
-        runOnUiThread {
-            tempMatch?.groupValues?.get(1)?.let { tempValStr ->
-                tvTemperature.text = "Temp: $tempValStr °C"
-
-                val tempVal = tempValStr.toDoubleOrNull() ?: 0.0
-                when {
-                    tempVal <= 24.0 -> {
-                        tvHeatmapState.text = "Mapa de Calor: OPTIMO (LED Verde)"
-                        tvHeatmapState.setTextColor(Color.parseColor("#2E7D32"))
+    private fun enviarComando(comando: String) {
+        Thread {
+            if (isWifiConnected) {
+                try {
+                    vincularRedWifi()
+                    val url = URL("$esp32Endpoint/api/cmd?c=$comando")
+                    val conn = (url.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 2500
+                        readTimeout = 2500
                     }
-                    tempVal in 24.1..28.0 -> {
-                        tvHeatmapState.text = "Mapa de Calor: ADVERTENCIA (LED Amarillo)"
-                        tvHeatmapState.setTextColor(Color.parseColor("#E65100"))
-                    }
-                    else -> {
-                        tvHeatmapState.text = "Mapa de Calor: CRÍTICO (LED Rojo)"
-                        tvHeatmapState.setTextColor(Color.parseColor("#C62828"))
+                    conn.responseCode
+                    conn.disconnect()
+                    return@Thread
+                } catch (_: Exception) {
+                    runOnUiThread {
+                        Toast.makeText(this, "Error al enviar orden por Wi-Fi", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
 
-            humMatch?.groupValues?.get(1)?.let { humVal ->
-                tvHumidity.text = "Hum: $humVal %"
+            if (isBtConnected) {
+                try {
+                    btOutputStream?.write("$comando\n".toByteArray(StandardCharsets.UTF_8))
+                    btOutputStream?.flush()
+                } catch (_: Exception) {
+                    runOnUiThread {
+                        Toast.makeText(this, "Error al enviar orden por Bluetooth", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun actualizarBotonesActuadores() {
+        if (ventiladorEncendido) {
+            btnToggleVentilador.text = "APAGAR VENTILADOR (ENCENDIDO)"
+            btnToggleVentilador.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#DC2626"))
+        } else {
+            btnToggleVentilador.text = "ENCENDER VENTILADOR"
+            btnToggleVentilador.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#0EA5E9"))
+        }
+
+        if (bombaAbierta) {
+            btnToggleBomba.text = "CERRAR BOMBA DE AGUA (ABIERTA)"
+            btnToggleBomba.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#DC2626"))
+        } else {
+            btnToggleBomba.text = "ABRIR BOMBA DE AGUA"
+            btnToggleBomba.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#0284C7"))
+        }
+    }
+
+    private fun actualizarInterfazYAlertas(temp: Int, hum: Int, suelo: Int) {
+        tvTemperatura.text = "Temp: $temp °C"
+        tvHumedadAire.text = "Hum: $hum %"
+        tvHumedadSuelo.text = "Suelo: $suelo %"
+
+        actualizarBotonesActuadores()
+
+        if (temp > UMBRAL_TEMP_ALTA) {
+            tvMapaCalor.text = "Mapa de Calor: ROJO (Temperatura Alta)"
+            tvMapaCalor.setTextColor(Color.parseColor("#DC2626"))
+
+            cardAlertaTemp.visibility = View.VISIBLE
+            tvAlertaTemperatura.text = if (rolActivo == "ADMIN") {
+                "⚠️ ALERTA TEMPERATURA ALTA ($temp °C) • Activa el ventilador"
+            } else {
+                "⚠️ ALERTA TEMPERATURA ALTA ($temp °C)"
+            }
+
+            if (!alertaTempNotificada) {
+                vibrarAlerta()
+                alertaTempNotificada = true
+            }
+        } else {
+            alertaTempNotificada = false
+            cardAlertaTemp.visibility = View.GONE
+
+            if (temp <= UMBRAL_TEMP_NORMAL) {
+                tvMapaCalor.text = "Mapa de Calor: VERDE (Temperatura Normal)"
+                tvMapaCalor.setTextColor(Color.parseColor("#16A34A"))
+            } else {
+                tvMapaCalor.text = "Mapa de Calor: AMARILLO (Temperatura Media)"
+                tvMapaCalor.setTextColor(Color.parseColor("#D97706"))
             }
         }
-    }
 
-    // 9. UTILIDADES DE INTERFAZ Y CIERRE SEGURO DE RECURSOS
-    private fun updateStatusUI(message: String, colorHex: String) {
-        runOnUiThread {
-            tvStatus.text = message
-            tvStatus.setTextColor(Color.parseColor(colorHex))
+        if (suelo <= UMBRAL_SUELO_SECO) {
+            tvHumedadSuelo.setTextColor(Color.parseColor("#DC2626"))
+            cardAlertaSuelo.visibility = View.VISIBLE
+            tvAlertaSuelo.text = if (rolActivo == "ADMIN") {
+                "⚠️ ALERTA SUELO SECO ($suelo%) • Abre la bomba de agua"
+            } else {
+                "⚠️ ALERTA SUELO SECO ($suelo%)"
+            }
+
+            if (!alertaSueloNotificada) {
+                vibrarAlerta()
+                alertaSueloNotificada = true
+            }
+        } else {
+            alertaSueloNotificada = false
+            cardAlertaSuelo.visibility = View.GONE
+            tvHumedadSuelo.setTextColor(Color.parseColor("#059669"))
         }
     }
 
-    private fun resetTelemetryUI() {
-        tvTemperature.text = "Temp: -- °C"
-        tvHumidity.text = "Hum: -- %"
-        tvHeatmapState.text = "Mapa de Calor: -- (Esperando datos)"
-        tvHeatmapState.setTextColor(Color.parseColor("#64748B"))
-    }
-
-    private fun stopAllBluetoothActivity() {
-        isAutoConnectActive = false
-        isConnected = false
-        try {
-            inputStream?.close()
-            bluetoothSocket?.close()
-        } catch (e: IOException) {
-            e.printStackTrace()
-        } finally {
-            runOnUiThread {
-                btnConnect.text = "Conectar / Reintentar Bluetooth"
-                btnConnect.isEnabled = true
-                resetTelemetryUI()
+    @Suppress("DEPRECATION")
+    private fun vibrarAlerta() {
+        val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        if (vibrator != null && vibrator.hasVibrator()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createOneShot(450, VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                vibrator.vibrate(450)
             }
         }
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        stopAllBluetoothActivity()
+        sesionActiva = false
+        isWifiConnected = false
+        liberarRedWifi()
+        cerrarBluetooth()
+        lockoutTimer?.cancel()
     }
 }
