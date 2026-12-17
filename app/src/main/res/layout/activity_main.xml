@@ -1,440 +1,600 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F1F5F9"
-    android:fillViewport="true">
+    android:background="#F1F5F9">
 
-    <LinearLayout
+    <!-- ============================================================= -->
+    <!-- CAPA 1: PANTALLA PRINCIPAL (CABECERA + LOGIN + DASHBOARD)     -->
+    <!-- ============================================================= -->
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:layout_height="match_parent"
+        android:fillViewport="true">
 
-        <!-- ENCABEZADO SUPERIOR CURVO -->
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="205dp"
-            android:background="@drawable/bg_header_curved"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingHorizontal="24dp"
-            android:paddingBottom="18dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:letterSpacing="0.14"
-                android:text="SMART MONITOR IoT"
-                android:textColor="#38BDF8"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="Control Ambiental"
-                android:textColor="#FFFFFF"
-                android:textSize="27sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="Arduino • ESP32 Wi-Fi"
-                android:textColor="#94A3B8"
-                android:textSize="13sp" />
-        </LinearLayout>
-
-        <!-- VISTA 1: ACCESO RESTRINGIDO OT (PROTEGIDO POR BYLLI) -->
-        <LinearLayout
-            android:id="@+id/layoutLogin"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="20dp"
-            android:layout_marginTop="-26dp"
-            android:layout_marginBottom="24dp"
-            android:background="@drawable/bg_card_white"
-            android:elevation="6dp"
-            android:orientation="vertical"
-            android:padding="24dp"
-            android:visibility="visible">
+            android:orientation="vertical">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Acceso Restringido OT"
-                android:textColor="#0F172A"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:layout_marginBottom="20dp"
-                android:text="Protegido por BYLLI"
-                android:textColor="#64748B"
-                android:textSize="13sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="6dp"
-                android:text="USUARIO AUTORIZADO"
-                android:textColor="#475569"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <EditText
-                android:id="@+id/etUsuario"
-                android:layout_width="match_parent"
-                android:layout_height="50dp"
-                android:layout_marginBottom="16dp"
-                android:background="@drawable/bg_input_field"
-                android:hint="admin o usuario"
-                android:inputType="text"
-                android:paddingHorizontal="16dp"
-                android:singleLine="true"
-                android:text="admin"
-                android:textColor="#0F172A"
-                android:textSize="15sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="6dp"
-                android:text="CONTRASEÑA"
-                android:textColor="#475569"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <EditText
-                android:id="@+id/etPassword"
-                android:layout_width="match_parent"
-                android:layout_height="50dp"
-                android:layout_marginBottom="22dp"
-                android:background="@drawable/bg_input_field"
-                android:hint="Ingresa tu contraseña"
-                android:inputType="textPassword"
-                android:paddingHorizontal="16dp"
-                android:singleLine="true"
-                android:textColor="#0F172A"
-                android:textColorHint="#94A3B8"
-                android:textSize="15sp" />
-
-            <Button
-                android:id="@+id/btnLogin"
-                android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:backgroundTint="#1D4ED8"
-                android:text="INICIAR SESIÓN"
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- VISTA 2: DASHBOARD DE MONITOREO Y CONTROL AMBIENTAL -->
-        <LinearLayout
-            android:id="@+id/layoutDashboard"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="18dp"
-            android:layout_marginTop="-24dp"
-            android:layout_marginBottom="24dp"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <!-- Tarjeta Superior: Estado de Conexión Wi-Fi y Rol Activo -->
+            <!-- Cabecera superior azul marino -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:background="@drawable/bg_card_white"
-                android:elevation="5dp"
+                android:background="@drawable/bg_header_navy"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:paddingHorizontal="24dp"
+                android:paddingTop="38dp"
+                android:paddingBottom="52dp">
 
                 <TextView
-                    android:id="@+id/tvEstadoConexion"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.14"
+                    android:text="SMART MONITOR IoT"
+                    android:textColor="#38BDF8"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Control Ambiental"
+                    android:textColor="#FFFFFF"
+                    android:textSize="26sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Arduino • Wi-Fi • Bluetooth"
+                    android:textColor="#94A3B8"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <!-- Vista 1: Acceso Restringido OT -->
+            <LinearLayout
+                android:id="@+id/layoutLogin"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="-28dp"
+                android:layout_marginBottom="24dp"
+                android:background="@drawable/bg_card_white"
+                android:elevation="6dp"
+                android:orientation="vertical"
+                android:padding="24dp"
+                android:visibility="visible">
+
+                <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="Estado: Buscando sistema en red Wi-Fi..."
-                    android:textColor="#EA580C"
+                    android:text="Acceso Restringido OT"
+                    android:textColor="#0F172A"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginBottom="20dp"
+                    android:text="Protegido por BYLLI"
+                    android:textColor="#64748B"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.06"
+                    android:text="USUARIO AUTORIZADO"
+                    android:textColor="#475569"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <EditText
+                    android:id="@+id/etUsuario"
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginBottom="16dp"
+                    android:background="@drawable/bg_input_rounded"
+                    android:hint="admin o usuario"
+                    android:inputType="text"
+                    android:paddingHorizontal="16dp"
+                    android:textColor="#0F172A"
+                    android:textColorHint="#94A3B8"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.06"
+                    android:text="CONTRASEÑA"
+                    android:textColor="#475569"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <EditText
+                    android:id="@+id/etPassword"
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginBottom="22dp"
+                    android:background="@drawable/bg_input_rounded"
+                    android:hint="Ingresa tu contraseña"
+                    android:inputType="textPassword"
+                    android:paddingHorizontal="16dp"
+                    android:textColor="#0F172A"
+                    android:textColorHint="#94A3B8"
+                    android:textSize="15sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnLogin"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:background="@drawable/bg_btn_primary"
+                    android:elevation="2dp"
+                    android:letterSpacing="0.05"
+                    android:stateListAnimator="@null"
+                    android:text="INICIAR SESIÓN"
+                    android:textColor="#FFFFFF"
                     android:textSize="14sp"
                     android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/tvRolUsuario"
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnSolicitarRecuperacion"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:gravity="center"
-                    android:text="Sesión: --"
-                    android:textColor="#64748B"
-                    android:textSize="12sp" />
+                    android:layout_height="46dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_btn_secondary"
+                    android:letterSpacing="0.04"
+                    android:stateListAnimator="@null"
+                    android:text="SOLICITAR RECUPERACIÓN"
+                    android:textColor="#334155"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
             </LinearLayout>
 
-            <!-- Tarjeta Píldora: Mapa de Calor -->
+            <!-- Vista 2: Dashboard Principal -->
             <LinearLayout
+                android:id="@+id/layoutDashboard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="18dp"
+                android:layout_marginTop="-28dp"
+                android:layout_marginBottom="28dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <!-- Píldora 1: Estado de conexión -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card_white"
+                    android:elevation="5dp"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="18dp"
+                    android:paddingVertical="14dp">
+
+                    <TextView
+                        android:id="@+id/tvEstadoConexion"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="Estado: Buscando sistema ESP32 / Bluetooth..."
+                        android:textColor="#EA580C"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvRolUsuario"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center"
+                        android:text="Sesión: --"
+                        android:textColor="#64748B"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <!-- Píldora 2: Mapa de Calor -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_card_white"
+                    android:elevation="3dp"
+                    android:gravity="center"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="12dp">
+
+                    <TextView
+                        android:id="@+id/tvMapaCalor"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="Mapa de Calor: -- (Esperando datos)"
+                        android:textColor="#475569"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Alertas críticas -->
+                <LinearLayout
+                    android:id="@+id/cardAlertaTemp"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="#FEE2E2"
+                    android:orientation="vertical"
+                    android:padding="12dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tvAlertaTemperatura"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="⚠️ ALERTA TEMPERATURA ALTA"
+                        android:textColor="#B91C1C"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/cardAlertaSuelo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="#FEF3C7"
+                    android:orientation="vertical"
+                    android:padding="12dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tvAlertaSuelo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="⚠️ ALERTA SUELO SECO"
+                        android:textColor="#B45309"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Tarjetas lado a lado: TEMPERATURA y HUMEDAD REL. -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card_white"
+                        android:elevation="4dp"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="22dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.06"
+                            android:text="TEMPERATURA"
+                            android:textColor="#64748B"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvTemperatura"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginVertical="10dp"
+                            android:text="Temp: -- °C"
+                            android:textColor="#EF4444"
+                            android:textSize="21sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Sensor DHT11"
+                            android:textColor="#94A3B8"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card_white"
+                        android:elevation="4dp"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="22dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.06"
+                            android:text="HUMEDAD REL."
+                            android:textColor="#64748B"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvHumedadAire"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginVertical="10dp"
+                            android:text="Hum: -- %"
+                            android:textColor="#0284C7"
+                            android:textSize="21sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Sensor DHT11"
+                            android:textColor="#94A3B8"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Tarjeta de Humedad del Suelo -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card_white"
+                    android:elevation="4dp"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="14dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.06"
+                        android:text="HUMEDAD DEL SUELO"
+                        android:textColor="#64748B"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvHumedadSuelo"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Suelo: -- %"
+                        android:textColor="#059669"
+                        android:textSize="19sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Controles de Actuadores y Gestión Admin (solo ADMIN) -->
+                <LinearLayout
+                    android:id="@+id/cardActuadores"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:orientation="vertical"
+                    android:visibility="visible">
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/btnToggleVentilador"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/bg_btn_primary"
+                        android:elevation="2dp"
+                        android:letterSpacing="0.04"
+                        android:stateListAnimator="@null"
+                        android:text="ENCENDER VENTILADOR"
+                        android:textColor="#FFFFFF"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/btnToggleBomba"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_btn_cyan"
+                        android:elevation="2dp"
+                        android:letterSpacing="0.04"
+                        android:stateListAnimator="@null"
+                        android:text="ABRIR BOMBA DE AGUA"
+                        android:textColor="#FFFFFF"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/btnSolicitudesAdmin"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_btn_navy"
+                        android:elevation="2dp"
+                        android:letterSpacing="0.04"
+                        android:stateListAnimator="@null"
+                        android:text="SOLICITUDES DE ACCESO (0)"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Botón principal azul rey -->
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnBuscarWifi"
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/bg_btn_primary"
+                    android:elevation="2dp"
+                    android:letterSpacing="0.04"
+                    android:stateListAnimator="@null"
+                    android:text="BUSCANDO MÓDULO..."
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <!-- Botón para abrir hoja flotante hacia arriba sobre el panel -->
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnVerRegistros"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_btn_navy"
+                    android:elevation="2dp"
+                    android:letterSpacing="0.04"
+                    android:stateListAnimator="@null"
+                    android:text="VER REGISTROS ▲"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <!-- Botón secundario gris claro -->
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnCerrarSesion"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_btn_secondary"
+                    android:letterSpacing="0.04"
+                    android:stateListAnimator="@null"
+                    android:text="CERRAR SESIÓN SEGURA"
+                    android:textColor="#334155"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- ============================================================= -->
+    <!-- CAPA 2: HOJA DESPLEGABLE HACIA ARRIBA SOBRE EL PANEL          -->
+    <!-- ============================================================= -->
+    <FrameLayout
+        android:id="@+id/overlayRegistros"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#8C0F172A"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/layoutDesplegableRegistros"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:background="@drawable/bg_bottom_sheet"
+            android:clickable="true"
+            android:elevation="16dp"
+            android:focusable="true"
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="24dp">
+
+            <!-- Indicador visual superior (píldora de arrastre) -->
+            <View
+                android:layout_width="44dp"
+                android:layout_height="4dp"
+                android:layout_gravity="center_horizontal"
                 android:layout_marginBottom="14dp"
-                android:background="@drawable/bg_card_white"
-                android:elevation="4dp"
-                android:gravity="center"
-                android:padding="13dp">
+                android:background="#CBD5E1" />
 
-                <TextView
-                    android:id="@+id/tvMapaCalor"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="Mapa de Calor: -- (Esperando datos)"
-                    android:textColor="#475569"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <!-- Banner Dinámico Alerta Temperatura (> 28 °C) -->
-            <LinearLayout
-                android:id="@+id/cardAlertaTemp"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_alert_banner"
-                android:elevation="3dp"
-                android:orientation="vertical"
-                android:padding="13dp"
-                android:visibility="gone">
-
-                <TextView
-                    android:id="@+id/tvAlertaTemperatura"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="⚠️ ALERTA: Temperatura alta detectada"
-                    android:textColor="#B91C1C"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <!-- Banner Dinámico Alerta Humedad Suelo (<= 15 %) -->
-            <LinearLayout
-                android:id="@+id/cardAlertaSuelo"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:background="@drawable/bg_alert_banner"
-                android:elevation="3dp"
-                android:orientation="vertical"
-                android:padding="13dp"
-                android:visibility="gone">
-
-                <TextView
-                    android:id="@+id/tvAlertaSuelo"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="⚠️ ALERTA: Humedad del suelo baja (≤ 15%)"
-                    android:textColor="#B91C1C"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <!-- Cuadrícula de 2 Tarjetas: Temperatura y Humedad Relativa -->
+            <!-- Cabecera: Título a la izquierda | GENERAR REPORTE y Cerrar arriba a la derecha -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <!-- Tarjeta Temperatura -->
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_card_white"
-                    android:elevation="4dp"
-                    android:gravity="center"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="10dp"
-                    android:paddingVertical="20dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="TEMPERATURA"
-                        android:textColor="#475569"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tvTemperatura"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginVertical="8dp"
-                        android:text="Temp: -- °C"
-                        android:textColor="#E53E3E"
-                        android:textSize="21sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Sensor DHT11"
-                        android:textColor="#94A3B8"
-                        android:textSize="11sp" />
-                </LinearLayout>
-
-                <!-- Tarjeta Humedad Relativa -->
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_card_white"
-                    android:elevation="4dp"
-                    android:gravity="center"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="10dp"
-                    android:paddingVertical="20dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="HUMEDAD REL."
-                        android:textColor="#475569"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tvHumedadAire"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginVertical="8dp"
-                        android:text="Hum: -- %"
-                        android:textColor="#0284C7"
-                        android:textSize="21sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Sensor DHT11"
-                        android:textColor="#94A3B8"
-                        android:textSize="11sp" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- Tarjeta Humedad del Suelo -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:background="@drawable/bg_card_white"
-                android:elevation="4dp"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="16dp">
-
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:text="HUMEDAD DEL SUELO"
-                    android:textColor="#475569"
+                    android:layout_weight="1"
+                    android:letterSpacing="0.04"
+                    android:text="REGISTROS SQLITE"
+                    android:textColor="#0F172A"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnExportarReporte"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_btn_teal_pill"
+                    android:letterSpacing="0.04"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="12dp"
+                    android:stateListAnimator="@null"
+                    android:text="GENERAR REPORTE"
+                    android:textColor="#FFFFFF"
                     android:textSize="11sp"
                     android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/tvHumedadSuelo"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginVertical="6dp"
-                    android:text="Suelo: -- %"
-                    android:textColor="#059669"
-                    android:textSize="22sp"
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnCerrarRegistros"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_btn_secondary"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    android:stateListAnimator="@null"
+                    android:text="✕"
+                    android:textColor="#334155"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Sensor Humedad Suelo • Alerta ≤ 15%"
-                    android:textColor="#94A3B8"
-                    android:textSize="11sp" />
             </LinearLayout>
 
-            <!-- Tarjeta de Actuadores Manuales (Visible solo para rol ADMIN) -->
-            <LinearLayout
-                android:id="@+id/cardActuadores"
+            <!-- Resumen estadístico -->
+            <TextView
+                android:id="@+id/tvResumenRegistros"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:background="@drawable/bg_card_white"
-                android:elevation="4dp"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="10dp"
-                    android:text="CONTROL DE ACTUADORES"
-                    android:textColor="#475569"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-                <Button
-                    android:id="@+id/btnToggleVentilador"
-                    android:layout_width="match_parent"
-                    android:layout_height="50dp"
-                    android:layout_marginBottom="10dp"
-                    android:backgroundTint="#0EA5E9"
-                    android:text="ENCENDER VENTILADOR"
-                    android:textColor="#FFFFFF"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <Button
-                    android:id="@+id/btnToggleBomba"
-                    android:layout_width="match_parent"
-                    android:layout_height="50dp"
-                    android:backgroundTint="#0284C7"
-                    android:text="ABRIR BOMBA DE AGUA"
-                    android:textColor="#FFFFFF"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <!-- Botón Principal Azul: Búsqueda/Conexión Wi-Fi ESP32 -->
-            <Button
-                android:id="@+id/btnBuscarWifi"
-                android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:layout_marginBottom="10dp"
-                android:backgroundTint="#1D4ED8"
-                android:text="BUSCANDO SISTEMA WI-FI..."
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <!-- Botón Secundario: Cerrar Sesión Segura -->
-            <Button
-                android:id="@+id/btnCerrarSesion"
-                android:layout_width="match_parent"
-                android:layout_height="50dp"
-                android:backgroundTint="#E2E8F0"
-                android:text="CERRAR SESIÓN SEGURA"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_input_rounded"
+                android:padding="12dp"
+                android:text="Cargando estadísticas..."
                 android:textColor="#334155"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textSize="12sp" />
+
+            <!-- Lista desplazable con altura máxima controlada sobre el panel -->
+            <ScrollView
+                android:layout_width="match_parent"
+                android:layout_height="280dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_input_rounded"
+                android:padding="12dp">
+
+                <TextView
+                    android:id="@+id/tvListaRegistros"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:lineSpacingExtra="4dp"
+                    android:text="Sin lecturas registradas."
+                    android:textColor="#0F172A"
+                    android:textSize="11sp" />
+            </ScrollView>
 
         </LinearLayout>
+    </FrameLayout>
 
-    </LinearLayout>
-</ScrollView>
+</FrameLayout>
